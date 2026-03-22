@@ -12,6 +12,7 @@ Além de exercitar conhecimentos em python e IA básico. O projeto busca trazer 
 ## Tecnologia utilizadas
 - Python 3.14.2
 - groq (API da IA)
+- pdfplumber
 
 ## Como executar
 
