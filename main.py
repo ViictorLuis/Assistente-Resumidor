@@ -1,9 +1,10 @@
 from pathlib import Path
 from groq import Groq
+import pdfplumber
 
-client = Groq() # Puxa automáticamente a API_KEY nas variáveis de ambiente do sistema.
+client = Groq()
 
-# Função responsável por chamar a IA, dar um prompt com o conteudo do arquivo e retornar a resposta gereda pela IA.
+# Função responsável por chamar a IA
 def resume_arquivo(arquivoRecebido):
     chat = client.chat.completions.create(
         messages=[
@@ -18,46 +19,78 @@ def resume_arquivo(arquivoRecebido):
         ],
         model="llama-3.3-70b-versatile"
     )
-    resposta_resumo = chat.choices[0].message.content
-    return resposta_resumo
+    return chat.choices[0].message.content
 
-# Bloco de repetição de leitura de arquivos e responsável por mandar o conteúdo para a IA resumnir.
+
+# Função para ler TXT,
+def ler_txt(file_path):
+    try:
+        with open(file_path, "r", encoding="utf-8") as file:
+            print("Arquivo lido (UTF-8)!")
+            return file.read()
+    except UnicodeDecodeError:
+        with open(file_path, "r", encoding="latin-1") as file:
+            print("Arquivo lido (latin-1)!")
+            return file.read()
+
+
+#  Função para ler PDF
+def ler_pdf(file_path):
+    texto = ""
+
+    try:
+        with pdfplumber.open(file_path) as pdf:
+            for pagina in pdf.pages:
+                conteudo = pagina.extract_text()
+                if conteudo:
+                    texto += conteudo.strip() + "\n"
+
+        print("PDF lido com sucesso!")
+        return texto
+
+    except Exception as e:
+        print(f"Erro ao ler PDF: {e}")
+        return None
+
+
+# Loop principal
 while True:
     print("""
 ======================================================
                  ASSITENTE RESUMIDOR!
 ======================================================
-* Atenção o assitente aceita apenas arquivos .TXT e .PDF!
+* Atenção o assistente aceita apenas arquivos .TXT e .PDF!
         """)
 
     file_path = Path(input("Digite o caminho do arquivo: "))
 
-    # Bloco de verificação do tipo de arquivo dado pelo usuário.
     if file_path.suffix.lower() not in [".pdf", ".txt"]:
-        print("O arquivo não é um arquivo de texto!")
+        print("O arquivo não é suportado!")
         continue
-    else:
-        print("O arquivo enviado é um arquivo de texto!")
 
-    # Bloco de leitura do arquivo.
+    # Escolhe automaticamente como ler.
     try:
-        with open(file_path, "r", encoding="utf-8") as file:
-            conteudo = file.read()
-            print("Arquivo lido!")
-    except UnicodeDecodeError:
-        with open(file_path, "r", encoding="latin-1") as file:
-            conteudo = file.read()
-            print("Arquivoi lido!")
+        if file_path.suffix.lower() == ".txt":
+            conteudo = ler_txt(file_path)
+
+        elif file_path.suffix.lower() == ".pdf":
+            conteudo = ler_pdf(file_path)
+
+        if not conteudo:
+            print("Não foi possível extrair conteúdo do arquivo.")
+            continue
+
     except FileNotFoundError:
-        print("Arquivo não encontado!")
+        print("Arquivo não encontrado!")
         continue
     except Exception as e:
-        print(f"Ocorreu erro {e}")
+        print(f"Ocorreu erro: {e}")
         continue
 
-    conteudoResumido = resume_arquivo(conteudo) # O conteúdo retorna como parâmetro da função e a IA resume.
+    # Envia para IA.
+    conteudoResumido = resume_arquivo(conteudo)
 
-    # A partir desse bloco, o conteúdo já foi resumido e o usuário deve nomear o arquivo.
+    # Salva o resumo.
     nomeDoArquivo = input("Como deseja nomear o arquivo do resumo?: ") + ".txt"
 
     with open(nomeDoArquivo, "w", encoding="utf-8") as file:
@@ -68,9 +101,9 @@ while True:
         resposta = input("Deseja continuar? (s/n): ").lower()
 
         if resposta == "s":
-            break  # Sai desse loop e volta pro programa principal.
+            break
         elif resposta == "n":
             print("Encerrando...")
-            exit()  # Encerra o programa inteiro.
+            exit()
         else:
             print("Digite apenas 's' ou 'n'.")
